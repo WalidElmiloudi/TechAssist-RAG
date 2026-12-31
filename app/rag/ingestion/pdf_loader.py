@@ -1,20 +1,22 @@
 import pymupdf
+from langchain_core.documents import Document
 
-def extractor(path):
-    doc = pymupdf.open(path)
+from app.core.config import settings
 
-    pages = {
-        "text" : [],
-        "tables" : []
-    }
+class PDFLoader():
+    def __init__(self,path):
+        self.path = path
 
-    for page in doc:
-        pages["text"].append(page.get_text())
+    def load(self):
+        pages = []
+        with pymupdf.open(self.path) as doc :
+            for page_index , page in enumerate(doc , start=1):
+                pages.append(Document(
+                    page_content = page.get_text(),
+                    metadata = {
+                        "source" : settings.PDF_FILENAME,
+                        "page_num" : page_index
+                    }
+                ))
 
-        tables = page.find_tables()
-        for table in tables:
-            df = table.to_pandas()
-            pages["tables"].append(df)
-
-
-    return pages
+        return pages
