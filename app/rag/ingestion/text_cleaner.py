@@ -1,4 +1,5 @@
 import re
+from collections import Counter
 import unicodedata
 from langchain_core.documents import Document
 
@@ -81,6 +82,45 @@ class Cleaner():
 
         return text.strip()
 
+    def find_repeated_lines(self,documents,threshold=0.3):
+        line_counter = Counter()
+
+        for doc in documents:
+            lines = {
+                line.strip() for line in doc.page_content.splitlines() if line.strip()
+            }
+
+            line_counter.update(lines)
+
+        minimum_pages = max(2,int(len(documents) * threshold))
+
+        return {
+            line
+            for line , count in line_counter.items()
+            if count >= minimum_pages
+        }
+
+    def remove_repeated_lines(self,documents,repeated_lines):
+
+        cleaned = []
+
+        for doc in documents:
+
+            lines = doc.page_content.splitlines()
+
+            content = "\n".join(
+                line for line in lines if line.strip()
+            )
+
+            cleaned.append(
+                Document(
+                    page_content=content.strip(),
+                    metadata=doc.metadata
+                )
+            )
+
+        return cleaned
+
     def clean_documents(self):
         cleaned_docs = []
         for doc in self.docs :
@@ -92,17 +132,18 @@ class Cleaner():
                     metadata = doc.metadata
                 ))
 
-        return cleaned_docs
+        repeated_lines = self.find_repeated_lines(cleaned_docs)
+        return self.remove_repeated_lines(cleaned_docs,repeated_lines)
 
 
-pdf_path = Path(settings.PDF_DIRECTORY) / settings.PDF_FILENAME
-
-loader = PDFLoader(pdf_path)
-
-documents = loader.load()
-
-cleaner = Cleaner(documents)
-
-cleaned_documents = cleaner.clean_documents()
-
-print(cleaned_documents)
+# pdf_path = Path(settings.PDF_DIRECTORY) / settings.PDF_FILENAME
+#
+# loader = PDFLoader(pdf_path)
+#
+# documents = loader.load()
+#
+# cleaner = Cleaner(documents)
+#
+# cleaned_documents = cleaner.clean_documents()
+#
+# print(cleaned_documents)
